@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Music Player</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { background-color:#212121; font-family:Arial,sans-serif; display:flex; justify-content:center; align-items:center; height:100vh; color:#fff; }
+.music-player { background:#333; width:600px; height:540px; border-radius:15px; padding:25px; display:flex; flex-direction:column; align-items:center; box-shadow:0 10px 40px rgba(0,0,0,0.6); }
+.album-cover { width:300px; height:300px; background:url('https://via.placeholder.com/300') no-repeat center center/cover; border-radius:15px; margin-bottom:20px; box-shadow:0 10px 20px rgba(0,0,0,0.4); transition: transform 0.4s ease-in-out; }
+.song-details { text-align:center; margin-bottom:20px; }
+.song-title { font-size:1.6em; font-weight:bold; margin-bottom:10px; color:#f39c12; }
+.song-artist { font-size:1.1em; color:#bbb; }
+.song-description { font-size:1.1em; color:#bbb; text-align:center; margin-bottom:15px; }
+.controls { display:flex; justify-content:space-evenly; align-items:center; width:100%; margin-bottom:10px; }
+.control-btn { background:none; border:none; color:#fff; font-size:2em; cursor:pointer; transition:color 0.3s ease; }
+.control-btn:hover { color:#f39c12; }
+.play-btn { font-size:3em; }
+.progress-container { width:100%; margin-bottom:15px; }
+.time { display:flex; justify-content:space-between; font-size:0.9em; color:#bbb; margin-bottom:5px; }
+.volume-container { display:flex; align-items:center; width:100%; margin-top:15px; }
+.volume-container span { font-size:1.5em; margin-right:10px; color:#f39c12; }
+.volume-slider { flex:1; height:8px; background:#444; border-radius:5px; cursor:pointer; }
+.volume-slider input { width:100%; background-color:#f39c12; height:8px; border:none; border-radius:5px; cursor:pointer; }
+.volume-slider input::-webkit-slider-thumb { background:#f39c12; border-radius:50%; width:20px; height:20px; }
+@media (max-width:768px){ .music-player { width:90%; height:auto; padding:15px; } .album-cover { width:250px; height:250px; } .song-title { font-size:1.4em; } .controls { flex-direction:column; } .control-btn { font-size:2.5em; margin:10px 0; } .progress-bar-container, .volume-slider-container { height:6px; } }
+</style>
+</head>
+<body>
+<div class="music-player">
+  <div class="album-cover"></div>
+  <div class="song-details">
+    <div class="song-title" id="songTitle"></div>
+    <div class="song-artist" id="songArtist"></div>
+  </div>
+  <div class="song-description" id="songDescription"></div>
+
+  <div class="controls">
+    <button class="control-btn prev-btn" id="prevBtn">◀</button>
+    <button class="control-btn play-btn" id="playBtn">▶</button>
+    <button class="control-btn next-btn" id="nextBtn">▶</button>
+  </div>
+
+  <div class="progress-container">
+    <div class="time">
+      <span id="currentTime">0:00</span>
+      <span id="duration">0:00</span>
+    </div>
+    <input type="range" id="progressBar" value="0" min="0" max="100" style="width:100%; accent-color:#f39c12;">
+  </div>
+
+  <div class="volume-container">
+    <span>🔊</span>
+    <div class="volume-slider">
+      <input type="range" value="80" min="0" max="100" id="volumeSlider">
+    </div>
+  </div>
+
+  <audio id="audio"></audio>
+</div>
+
+<script>
+const songs = [
+  {
+    title: "Isn't Lovely",
+    artist: "Billie Eilish",
+    description: "A song by Billie Eilish.",
+    albumCover: "isnt_lovely.jpg", // updated file name
+    src: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3",
+    duration: "3:20"
+  },
+  {
+    title: "Fairytale",
+    artist: "Alexandra Rybak",
+    description: "A song by Alexandra Rybak.",
+    albumCover: "fairytale.jpg",
+    src: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3",
+    duration: "3:03"
+  }
+];
+
+let currentSongIndex = 0;
+let isPlaying = false;
+let rotationAngle = 0;
+let rotationInterval;
+
+const songTitle = document.getElementById('songTitle');
+const songArtist = document.getElementById('songArtist');
+const songDescription = document.getElementById('songDescription');
+const albumCover = document.querySelector('.album-cover');
+const progressBar = document.getElementById('progressBar');
+const currentTimeEl = document.getElementById('currentTime');
+const durationEl = document.getElementById('duration');
+const playBtn = document.getElementById('playBtn');
+const prevBtn = document.getElementById('prevBtn');
+const nextBtn = document.getElementById('nextBtn');
+const volumeSlider = document.getElementById('volumeSlider');
+const audio = document.getElementById('audio');
+
+audio.volume = volumeSlider.value / 100;
+
+function formatTime(sec){
+  const min = Math.floor(sec/60);
+  const s = Math.floor(sec%60).toString().padStart(2,'0');
+  return `${min}:${s}`;
+}
+
+function startRotation(){
+  clearInterval(rotationInterval);
+  rotationInterval = setInterval(()=>{
+    rotationAngle += 0.2; // rotate slowly
+    albumCover.style.transform = `rotate(${rotationAngle}deg)`;
+  }, 20);
+}
+
+function stopRotation(){
+  clearInterval(rotationInterval);
+}
+
+function loadSong(index){
+  const song = songs[index];
+  songTitle.textContent = song.title;
+  songArtist.textContent = song.artist;
+  songDescription.textContent = song.description;
+
+  albumCover.style.transform='scale(0.8) rotate(-5deg)';
+  setTimeout(()=>{
+    albumCover.style.backgroundImage=`url(${song.albumCover})`; // updated file path
+    albumCover.style.transform='scale(1) rotate(0deg)';
+  },150);
+
+  audio.src=song.src;
+  audio.load();
+  currentTimeEl.textContent = '0:00';
+  durationEl.textContent = song.duration;
+  rotationAngle = 0;
+  stopRotation();
+}
+
+function playPauseSong(){
+  if(isPlaying){ 
+    audio.pause(); 
+    playBtn.textContent='▶'; 
+    stopRotation();
+  } else { 
+    audio.play(); 
+    playBtn.textContent='⏸'; 
+    startRotation();
+  }
+  isPlaying = !isPlaying;
+}
+
+function nextSong(){
+  currentSongIndex = (currentSongIndex+1)%songs.length;
+  loadSong(currentSongIndex);
+  if(isPlaying) audio.play();
+}
+
+function prevSong(){
+  currentSongIndex = (currentSongIndex-1+songs.length)%songs.length;
+  loadSong(currentSongIndex);
+  if(isPlaying) audio.play();
+}
+
+// Update current time while playing
+audio.ontimeupdate = () => {
+  if(audio.duration){
+    progressBar.value = (audio.currentTime/audio.duration)*100;
+    currentTimeEl.textContent = formatTime(audio.currentTime);
+  }
+};
+
+progressBar.addEventListener('input', ()=>{
+  if(audio.duration) audio.currentTime = (progressBar.value/100)*audio.duration;
+});
+
+volumeSlider.addEventListener('input', ()=>{ audio.volume = volumeSlider.value/100; });
+
+playBtn.addEventListener('click', playPauseSong);
+nextBtn.addEventListener('click', nextSong);
+prevBtn.addEventListener('click', prevSong);
+
+loadSong(currentSongIndex);
+</script>
+</body>
+</html>
